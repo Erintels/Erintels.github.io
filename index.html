@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NFC Összeérintő App</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            text-align: center;
+            background: #121212;
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .container {
+            background: #1e1e1e;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            width: 90%;
+            max-width: 360px;
+            transition: background 0.5s ease;
+        }
+        .success-bg {
+            background: #1b4d22 !important; /* Bezöldül, ha sikerült */
+        }
+        h1 { color: #00adb5; margin-bottom: 20px; font-size: 24px; }
+        .status-box {
+            background: #252525;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            font-size: 16px;
+            border: 1px solid #333;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        button {
+            background: #ff5722;
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            margin: 10px 0;
+            transition: 0.2s;
+        }
+        button.listen-btn { background: #00adb5; }
+        button:active { transform: scale(0.98); }
+        .success-text {
+            font-size: 32px;
+            font-weight: bold;
+            color: #4edf7a;
+            animation: pop 0.5s ease;
+        }
+        @keyframes pop {
+            0% { transform: scale(0.5); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="mainCard">
+    <h1 id="title">NFC P2P Csatlakozás</h1>
+    
+    <div class="status-box" id="status">
+        Válassz módot a két telefonon!
+    </div>
+
+    <div id="btnGroup">
+        <button onclick="ezLeszAKuldo()">1. TELEFON: KÜLDÉS</button>
+        <button class="listen-btn" onclick="ezLeszAFogado()">2. TELEFON: FOGADÁS</button>
+    </div>
+</div>
+
+<script>
+    const statusDiv = document.getElementById('status');
+    const mainCard = document.getElementById('mainCard');
+    const btnGroup = document.getElementById('btnGroup');
+    const secretMessage = "CONNECT_SUCCESS_2026";
+
+    // Ellenőrizzük, hogy a telefon böngészője ismeri-e az NFC-t
+    if (!('NDEFReader' in window)) {
+        statusDiv.innerHTML = "<span style='color: #ff4444;'>Hiba: A Web-NFC nem támogatott! Használj Chrome-ot Androidon.</span>";
+        btnGroup.style.display = 'none';
+    }
+
+    // 1. TELEFON LOGIKÁJA (ÍRÁS)
+    async function ezLeszAKuldo() {
+        try {
+            statusDiv.innerText = "Küldés elindítva... Érintsd hozzá a másik telefonhoz!";
+            const ndef = new NDEFReader();
+            await ndef.write(secretMessage); // Felírja a jelet a térbe
+            
+            // Ha az írás sikeres volt (a másik telefon fogadta)
+            siker();
+        } catch (error) {
+            statusDiv.innerText = "Hiba vagy megszakítva: " + error.message;
+        }
+    }
+
+    // 2. TELEFON LOGIKÁJA (OLVASÁS)
+    async function ezLeszAFogado() {
+        try {
+            statusDiv.innerText = "Olvasás elindítva... Érintsd hozzá a másik telefonhoz!";
+            const ndef = new NDEFReader();
+            await ndef.scan();
+            
+            ndef.onreading = event => {
+                const decoder = new TextDecoder();
+                for (const record of event.message.records) {
+                    const kapottSzoveg = decoder.decode(record.data);
+                    if (kapottSzoveg === secretMessage) {
+                        siker();
+                    }
+                }
+            };
+        } catch (error) {
+            statusDiv.innerText = "Hiba vagy megszakítva: " + error.message;
+        }
+    }
+
+    // HA MINDEN SIKERÜLT
+    function siker() {
+        if (navigator.vibrate) navigator.vibrate(200); // Megrezegteti a telefont
+        mainCard.classList.add('success-bg');
+        statusDiv.innerHTML = "<div class='success-text'>🎉 SUCCESS!</div>";
+        btnGroup.innerHTML = "<button style='background:#333;' onclick='location.reload()'>Újra</button>";
+    }
+</script>
+
+</body>
+</html>
